@@ -249,10 +249,14 @@ class ReauthStepUpResponder {
       log.warn('step-up rejected: the token does not belong to a live, enabled user of this pool');
       return { ok: false, reason: 'MFA_CHECK_FAILED' };
     }
+    // passkeys may be a first factor (SINGLE_FACTOR) but not an MFA factor: the authenticator app stays the only MFA factor
+    const webAuthnIsNotMfa = !poolMfa.WebAuthnConfiguration
+      || poolMfa.WebAuthnConfiguration.FactorConfiguration === 'SINGLE_FACTOR';
     const mfaRequired = poolMfa.MfaConfiguration === 'ON'
       && poolMfa.SoftwareTokenMfaConfiguration?.Enabled === true
       && !poolMfa.SmsMfaConfiguration
-      && !poolMfa.EmailMfaConfiguration;
+      && !poolMfa.EmailMfaConfiguration
+      && webAuthnIsNotMfa;
     if (!mfaRequired) {
       log.warn('step-up rejected: the user pool does not require MFA with the authenticator app as its only factor');
       return { ok: false, reason: 'MFA_NOT_ENROLLED' };

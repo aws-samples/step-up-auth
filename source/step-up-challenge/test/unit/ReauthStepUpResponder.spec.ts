@@ -259,6 +259,9 @@ describe('ReauthStepUpResponder.validate()', () => {
         LIVE_USER],
       ['a pool that requires MFA but also offers an email factor',
         { ...POOL_MFA_REQUIRED, EmailMfaConfiguration: { Message: '{####}', Subject: 'code' } }, LIVE_USER],
+      ['a pool that requires MFA but lets a passkey satisfy MFA (MULTI_FACTOR_WITH_USER_VERIFICATION)',
+        { ...POOL_MFA_REQUIRED, WebAuthnConfiguration: { FactorConfiguration: 'MULTI_FACTOR_WITH_USER_VERIFICATION' } },
+        LIVE_USER],
     ])('rejects %s (MFA_NOT_ENROLLED)', async (_description, poolMfa, user) => {
       routeSend(poolMfa, user);
 
@@ -266,6 +269,20 @@ describe('ReauthStepUpResponder.validate()', () => {
 
       expect(result).toEqual({ ok: false, reason: 'MFA_NOT_ENROLLED' });
       expectNothingConsumed();
+    });
+
+    it.each([
+      ['a passkey configured as a first factor only (SINGLE_FACTOR)',
+        { ...POOL_MFA_REQUIRED, WebAuthnConfiguration: { FactorConfiguration: 'SINGLE_FACTOR' } }],
+      ['no passkey configuration', POOL_MFA_REQUIRED],
+    ])('accepts a pool that requires the authenticator app with %s', async (_description, poolMfa) => {
+      routeSend(poolMfa, LIVE_USER);
+
+      const result = await new ReauthStepUpResponder(freshAccess(), freshId(), client, CHALLENGE_ID).validate();
+
+      expect(result).toEqual({ ok: true });
+      expect(consumeSessionSpy).toHaveBeenCalledTimes(1);
+      expect(createSpy).toHaveBeenCalledTimes(1);
     });
 
     it('rejects when USER_POOL_ID is unset, without calling Cognito (MFA_CHECK_FAILED)', async () => {
