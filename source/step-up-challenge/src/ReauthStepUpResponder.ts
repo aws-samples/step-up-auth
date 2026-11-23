@@ -187,9 +187,10 @@ class ReauthStepUpResponder {
       log.warn('step-up rejected: challenge not found');
       return { ok: false, reason: 'NO_CHALLENGE' };
     }
-    // treat an expired challenge as absent (DynamoDB TTL deletion is not immediate)
-    if (challenge.ttl && challenge.ttl <= nowInSeconds) {
-      log.warn('step-up rejected: challenge has expired');
+    // treat an expired challenge as absent (DynamoDB TTL deletion is not immediate).  A row with no
+    // usable ttl is rejected too: only a challenge that is provably unexpired is accepted
+    if (!Number.isFinite(challenge.ttl) || challenge.ttl <= 0 || challenge.ttl <= nowInSeconds) {
+      log.warn('step-up rejected: challenge has expired or has no valid ttl');
       return { ok: false, reason: 'NO_CHALLENGE' };
     }
     const challengeCreateEpoch = challenge.createTimestamp

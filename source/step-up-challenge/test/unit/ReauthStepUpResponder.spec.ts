@@ -147,6 +147,36 @@ describe('ReauthStepUpResponder.validate()', () => {
     expect(createSpy).not.toHaveBeenCalled();
   });
 
+  describe('challenge ttl', () => {
+    const run = async (ttl: unknown) => {
+      const row = challengeRow();
+      (row as any).ttl = ttl;
+      getSessionSpy.mockResolvedValue(row);
+      const responder = new ReauthStepUpResponder(freshAccess(), freshId(), client, CHALLENGE_ID);
+      return responder.validate();
+    };
+
+    it.each([
+      ['missing', undefined],
+      ['zero', 0],
+      ['not a number', NaN],
+      ['negative', -5],
+      ['in the past', Math.floor(Date.now() / 1000) - 60],
+    ])('rejects a challenge whose ttl is %s (NO_CHALLENGE)', async (_name, ttl) => {
+      const result = await run(ttl);
+
+      expect(result).toEqual({ ok: false, reason: 'NO_CHALLENGE' });
+      expect(consumeSessionSpy).not.toHaveBeenCalled();
+      expect(createSpy).not.toHaveBeenCalled();
+    });
+
+    it('accepts a challenge whose ttl is in the future', async () => {
+      const result = await run(Math.floor(Date.now() / 1000) + 600);
+
+      expect(result.ok).toBe(true);
+    });
+  });
+
   it('rejects when the challenge was minted for a different user (CHALLENGE_SUB_MISMATCH)', async () => {
     getSessionSpy.mockResolvedValue(challengeRow({ userId: 'sub-2' }));
     const responder = new ReauthStepUpResponder(freshAccess(), freshId(), client, CHALLENGE_ID);
